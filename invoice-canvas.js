@@ -210,9 +210,9 @@
       `${inv.roomKwh} kWh`,
       fmtVND(inv.elecPrice),
       fmtVND(inv.elecAmt),
-      inv.hasSavedMeters
+      inv.hasRoomMeter
         ? `Chỉ số cũ: ${inv.roomOld}   |   Chỉ số mới: ${inv.roomNew}   |   Tiêu thụ: ${inv.roomKwh} số (kWh)`
-        : "Chưa lưu số điện tháng này — vui lòng nhập ở tab Nhập điện"
+        : "Chưa nhập số điện phòng tháng này — vui lòng nhập ở tab Nhập điện"
     );
     drawItem(
       3,
@@ -221,9 +221,9 @@
       `${inv.membersCount}/${inv.floorPpl} TV`,
       fmtVND(inv.wcPerPerson),
       fmtVND(inv.wcAmt),
-      inv.hasSavedMeters
+      inv.hasWcMeter
         ? `Công tơ VS ${inv.floor}: ${inv.wcOld} → ${inv.wcNew} (${inv.wcKwh} kWh = ${fmtVND(inv.wcTotal)}) ÷ ${inv.floorPpl} TV ${inv.wcNoteTail}`
-        : `Chưa lưu số điện VS ${inv.floor} tháng này`
+        : `Chưa nhập số điện VS ${inv.floor} tháng này`
     );
     drawItem(
       4,
