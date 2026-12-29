@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#1B365D" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Hóa đơn trọ" />
+  <title>Hóa đơn trọ</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/png" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="app-header">
+    <div>
+      <h1 class="app-header-title">Hóa đơn trọ</h1>
+      <p class="app-header-sub" id="hdr-address">Số 2, Ngõ 203/3/2 Kim Ngưu, Vĩnh Tuy, Hà Nội</p>
+    </div>
+    <span class="offline-pill" id="offline-status">Offline sẵn sàng</span>
+  </header>
+
+  <main class="container">
+    <!-- TAB 1: HÓA ĐƠN 3 PHÒNG -->
+    <section id="tab-invoices" class="tab-panel active">
+      <div class="card">
+        <div class="card-title">
+          <span>Chọn tháng / năm xem hóa đơn</span>
+        </div>
+        <div class="selector-row">
+          <div class="field">
+            <label for="view-month">Tháng</label>
+            <select id="view-month"></select>
+          </div>
+          <div class="field">
+            <label for="view-year">Năm</label>
+            <select id="view-year"></select>
+          </div>
+        </div>
+        <div class="period-meta">
+          <span>Kỳ điện &amp; DV: <strong id="meta-cur-period">T12/2026</strong></span>
+          <span>Tiền nhà: <strong id="meta-next-period">T01/2027</strong></span>
+          <span>Hạn TT: <strong id="meta-due-date">05/01/2027</strong></span>
+        </div>
+        <div class="export-bar">
+          <button type="button" class="btn btn-navy btn-block" id="btn-export-all">
+            Xuất ảnh JPG các hóa đơn
+          </button>
+          <label class="checkbox-line">
+            <input type="checkbox" id="chk-skip-vacant" checked />
+            <span>Chỉ xuất phòng đang có người ở (bỏ qua phòng trống 0 TV)</span>
+          </label>
+        </div>
+      </div>
+
+      <div id="invoices-container"></div>
+    </section>
+
+    <!-- TAB 2: NHẬP ĐIỆN & LƯU TRỮ -->
+    <section id="tab-meters" class="tab-panel">
+      <div class="card">
+        <div class="card-title">
+          <span>Nhập chỉ số điện hàng tháng</span>
+          <span class="status-badge badge-new" id="entry-status-badge">• Chưa lưu</span>
+        </div>
+        <div class="selector-row">
+          <div class="field">
+            <label for="entry-month">Tháng nhập</label>
+            <select id="entry-month"></select>
+          </div>
+          <div class="field">
+            <label for="entry-year">Năm nhập</label>
+            <select id="entry-year"></select>
+          </div>
+        </div>
+        <div style="margin-top:10px" id="meter-inputs-container"></div>
+        <div class="btn-row">
+          <button type="button" class="btn btn-teal" id="btn-save-meters">LƯU</button>
+          <button type="button" class="btn btn-amber" id="btn-update-meters">CẬP NHẬT</button>
+        </div>
+        <p class="help-text">
+          • Nếu phòng trống hoặc thay đồng hồ điện mới: cập nhật chỉ số bàn giao ở <strong>tháng ngay trước</strong> tháng khách mới vào.<br />
+          • Bấm vào 1 dòng trong sổ bên dưới để tải nhanh số của tháng đó lên sửa.
+        </p>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>Lưu trữ số điện các tháng</span>
+          <button type="button" class="btn btn-light btn-sm" id="btn-toggle-kwh">Xem kWh</button>
+        </div>
+        <div class="table-scroll">
+          <table class="hist-table" id="history-table">
+            <thead>
+              <tr>
+                <th>Tháng</th>
+                <th>VS T3</th>
+                <th>PN1 T3</th>
+                <th>VS T4</th>
+                <th>PN1 T4</th>
+                <th>PN2 T4</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="history-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: QUẢN LÝ PHÒNG & CÀI ĐẶT -->
+    <section id="tab-settings" class="tab-panel">
+      <div class="card">
+        <div class="card-title"><span>1. Thông tin nhà trọ &amp; Ngân hàng</span></div>
+        <div class="room-grid-2">
+          <div class="field">
+            <label for="cfg-landlord">Chủ nhà trọ</label>
+            <input type="text" id="cfg-landlord" />
+          </div>
+          <div class="field">
+            <label for="cfg-phone">SĐT / Zalo chủ trọ</label>
+            <input type="tel" id="cfg-phone" placeholder="Ví dụ: 0912345678" />
+          </div>
+        </div>
+        <div class="field" style="margin-bottom:8px">
+          <label for="cfg-address">Địa chỉ nhà</label>
+          <input type="text" id="cfg-address" />
+        </div>
+        <div class="room-grid-2">
+          <div class="field">
+            <label for="cfg-bank">Ngân hàng</label>
+            <input type="text" id="cfg-bank" />
+          </div>
+          <div class="field">
+            <label for="cfg-due-day">Hạn thanh toán (ngày tháng sau)</label>
+            <input type="number" id="cfg-due-day" min="1" max="28" inputmode="numeric" />
+          </div>
+        </div>
+        <div class="room-grid-2">
+          <div class="field">
+            <label for="cfg-holder">Chủ tài khoản</label>
+            <input type="text" id="cfg-holder" />
+          </div>
+          <div class="field">
+            <label for="cfg-stk">Số tài khoản (STK)</label>
+            <input type="text" id="cfg-stk" inputmode="numeric" />
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>2. Công tơ điện vệ sinh riêng từng tầng</span></div>
+        <div class="room-grid-2">
+          <div class="field">
+            <label for="cfg-wct3-price">Đơn giá VS T3 (₫/số)</label>
+            <input type="number" id="cfg-wct3-price" min="0" inputmode="numeric" />
+          </div>
+          <div class="field">
+            <label for="cfg-wct3-init">CS đầu kỳ VS T3 (T10/2026)</label>
+            <input type="number" id="cfg-wct3-init" min="0" inputmode="numeric" />
+          </div>
+        </div>
+        <div class="room-grid-2">
+          <div class="field">
+            <label for="cfg-wct4-price">Đơn giá VS T4 (₫/số)</label>
+            <input type="number" id="cfg-wct4-price" min="0" inputmode="numeric" />
+          </div>
+          <div class="field">
+            <label for="cfg-wct4-init">CS đầu kỳ VS T4 (T10/2026)</label>
+            <input type="number" id="cfg-wct4-init" min="0" inputmode="numeric" />
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>3. Quản lý 4 phòng (tối đa 2 thành viên / phòng)</span></div>
+        <div id="rooms-mgmt-container"></div>
+        <button type="button" class="btn btn-teal btn-block" id="btn-save-settings">Lưu cấu hình phòng &amp; thông tin</button>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>4. Sao lưu &amp; Khôi phục dữ liệu</span></div>
+        <div class="btn-row">
+          <button type="button" class="btn btn-slate" id="btn-backup">Sao lưu JSON</button>
+          <button type="button" class="btn btn-light" id="btn-restore">Khôi phục JSON</button>
+        </div>
+        <input type="file" id="file-restore" accept="application/json,.json" hidden />
+        <button type="button" class="btn btn-danger-outline btn-block" style="margin-top:8px" id="btn-reset">
+          Đặt lại dữ liệu gốc (theo Excel v5)
+        </button>
+        <p class="help-text">
+          Dữ liệu lưu trực tiếp trên điện thoại của bạn (không gửi lên máy chủ nào). Nên bấm <strong>Sao lưu JSON</strong> định kỳ để cất lên Google Drive/Zalo.
+        </p>
+      </div>
+    </section>
+  </main>
+
+  <nav class="bottom-nav">
+    <button type="button" class="nav-btn active" data-tab="tab-invoices">
+      <span class="ico">🧾</span>
+      <span>Hóa đơn</span>
+    </button>
+    <button type="button" class="nav-btn" data-tab="tab-meters">
+      <span class="ico">⚡</span>
+      <span>Nhập điện</span>
+    </button>
+    <button type="button" class="nav-btn" data-tab="tab-settings">
+      <span class="ico">⚙️</span>
+      <span>Quản lý</span>
+    </button>
+  </nav>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="./invoice-canvas.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
