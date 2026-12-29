@@ -1,9 +1,10 @@
-const CACHE_NAME = "hoadontro-kimnguu-v4";
+const CACHE_NAME = "hoadontro-kimnguu-v5";
 const ASSETS = [
   "./",
   "./index.html",
   "./styles.css",
   "./app.js",
+  "./cloud-sync.js",
   "./invoice-canvas.js",
   "./manifest.webmanifest",
   "./icons/icon-192.png",
@@ -28,6 +29,7 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
+  if (!event.request.url.startsWith(self.location.origin)) return;
   event.respondWith(
     caches.match(event.request).then((cached) => {
       if (cached) return cached;
