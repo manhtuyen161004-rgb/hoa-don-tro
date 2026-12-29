@@ -20,7 +20,7 @@
       <h1 class="app-header-title">Hóa đơn trọ</h1>
       <p class="app-header-sub" id="hdr-address">Số 2, Ngõ 203/3/2 Kim Ngưu, Vĩnh Tuy, Hà Nội</p>
     </div>
-    <span class="offline-pill" id="offline-status">Offline sẵn sàng</span>
+    <button type="button" class="offline-pill" id="offline-status" title="Trạng thái lưu trữ &amp; đồng bộ đám mây">Offline OK</button>
   </header>
 
   <main class="container">
@@ -113,8 +113,51 @@
 
     <!-- TAB 3: QUẢN LÝ PHÒNG & CÀI ĐẶT -->
     <section id="tab-settings" class="tab-panel">
+      <div class="card cloud-card" id="cloud-sync-card">
+        <div class="card-title">
+          <span>1. Đồng bộ đám mây (tự động sao lưu)</span>
+          <span class="status-badge badge-vacant" id="cloud-badge">Chưa bật</span>
+        </div>
+
+        <div id="cloud-auth-box">
+          <p class="help-text" style="margin-top:0;margin-bottom:8px">
+            Đăng nhập để tự động sao lưu lên đám mây — mở link app trên điện thoại hoặc máy tính khác sẽ thấy ngay cùng 1 dữ liệu (mỗi người cần mật khẩu riêng mới xem được).
+          </p>
+          <div class="room-grid-2">
+            <div class="field">
+              <label for="cloud-email">Email</label>
+              <input type="email" id="cloud-email" placeholder="vd: ten@gmail.com" autocomplete="email" inputmode="email" />
+            </div>
+            <div class="field">
+              <label for="cloud-password">Mật khẩu (≥ 6 ký tự)</label>
+              <input type="password" id="cloud-password" placeholder="••••••••" autocomplete="current-password" />
+            </div>
+          </div>
+          <div class="btn-row">
+            <button type="button" class="btn btn-navy" id="btn-cloud-signin">Đăng nhập</button>
+            <button type="button" class="btn btn-teal" id="btn-cloud-signup">Tạo tài khoản</button>
+          </div>
+          <div class="cloud-msg" id="cloud-auth-msg" hidden></div>
+        </div>
+
+        <div id="cloud-signedin-box" hidden>
+          <div class="cloud-meta">
+            <div>Tài khoản: <strong id="cloud-user-email"></strong></div>
+            <div>Lần đồng bộ gần nhất: <strong id="cloud-last-sync">Chưa đồng bộ</strong></div>
+          </div>
+          <div class="cloud-msg cloud-msg-err" id="cloud-sync-err" hidden></div>
+          <div class="btn-row">
+            <button type="button" class="btn btn-teal" id="btn-cloud-sync-now">Đồng bộ ngay</button>
+            <button type="button" class="btn btn-light" id="btn-cloud-signout">Đăng xuất</button>
+          </div>
+          <p class="help-text">
+            Mỗi lần bạn lưu/sửa số điện hoặc cấu hình phòng, app sẽ tự động đẩy lên đám mây (nếu mất mạng sẽ tự lưu trên máy và đẩy lên khi có mạng lại).
+          </p>
+        </div>
+      </div>
+
       <div class="card">
-        <div class="card-title"><span>1. Thông tin nhà trọ &amp; Ngân hàng</span></div>
+        <div class="card-title"><span>2. Thông tin nhà trọ &amp; Ngân hàng</span></div>
         <div class="room-grid-2">
           <div class="field">
             <label for="cfg-landlord">Chủ nhà trọ</label>
@@ -152,7 +195,7 @@
       </div>
 
       <div class="card">
-        <div class="card-title"><span>2. Công tơ điện vệ sinh riêng từng tầng</span></div>
+        <div class="card-title"><span>3. Công tơ điện vệ sinh riêng từng tầng</span></div>
         <div class="room-grid-2">
           <div class="field">
             <label for="cfg-wct3-price">Đơn giá VS T3 (₫/số)</label>
@@ -176,13 +219,13 @@
       </div>
 
       <div class="card">
-        <div class="card-title"><span>3. Quản lý 4 phòng (tối đa 2 thành viên / phòng)</span></div>
+        <div class="card-title"><span>4. Quản lý 4 phòng (tối đa 2 thành viên / phòng)</span></div>
         <div id="rooms-mgmt-container"></div>
         <button type="button" class="btn btn-teal btn-block" id="btn-save-settings">Lưu cấu hình phòng &amp; thông tin</button>
       </div>
 
       <div class="card">
-        <div class="card-title"><span>4. Sao lưu &amp; Khôi phục dữ liệu</span></div>
+        <div class="card-title"><span>5. Sao lưu &amp; Khôi phục file JSON (phụ)</span></div>
         <div class="btn-row">
           <button type="button" class="btn btn-slate" id="btn-backup">Sao lưu JSON</button>
           <button type="button" class="btn btn-light" id="btn-restore">Khôi phục JSON</button>
@@ -192,7 +235,7 @@
           Đặt lại dữ liệu gốc (theo Excel v5)
         </button>
         <p class="help-text">
-          Dữ liệu lưu trực tiếp trên điện thoại của bạn (không gửi lên máy chủ nào). Nên bấm <strong>Sao lưu JSON</strong> định kỳ để cất lên Google Drive/Zalo.
+          Ngoài đồng bộ đám mây tự động ở mục 1, bạn vẫn có thể bấm <strong>Sao lưu JSON</strong> để giữ thêm 1 bản dự phòng trên máy/Zalo.
         </p>
       </div>
     </section>
@@ -216,6 +259,7 @@
   <div class="toast" id="toast"></div>
 
   <script src="./invoice-canvas.js"></script>
+  <script src="./cloud-sync.js"></script>
   <script src="./app.js"></script>
 </body>
 </html>
