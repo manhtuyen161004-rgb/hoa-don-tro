@@ -279,6 +279,60 @@
     return state.meters.find((r) => r.ym === ym) || null;
   }
 
+  function getActiveQrSrc() {
+    const raw = state && state.config ? state.config.qrDataUrl : "";
+    if (typeof raw === "string" && /^data:image\/(png|jpe?g|webp|gif);base64,/i.test(raw)) {
+      return raw;
+    }
+    return "./icons/vietqr.png";
+  }
+
+  function hasCustomQr() {
+    return getActiveQrSrc() !== "./icons/vietqr.png";
+  }
+
+  function compressQrImage(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error("Không đọc được file ảnh."));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error("File đã chọn không phải ảnh hợp lệ."));
+        img.onload = () => {
+          const attempts = [
+            { maxSide: 720, quality: 0.86 },
+            { maxSide: 600, quality: 0.8 },
+            { maxSide: 480, quality: 0.72 }
+          ];
+          const canvas = document.createElement("canvas");
+          const ctx = canvas.getContext("2d");
+          for (const att of attempts) {
+            const scale = Math.min(1, att.maxSide / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+            const w = Math.max(1, Math.round((img.naturalWidth || 1) * scale));
+            const h = Math.max(1, Math.round((img.naturalHeight || 1) * scale));
+            canvas.width = w;
+            canvas.height = h;
+            ctx.fillStyle = "#FFFFFF";
+            ctx.fillRect(0, 0, w, h);
+            ctx.drawImage(img, 0, 0, w, h);
+
+            let url = canvas.toDataURL("image/webp", att.quality);
+            if (!url.startsWith("data:image/webp")) {
+              url = canvas.toDataURL("image/jpeg", att.quality);
+            }
+            if (url.length <= 220000) {
+              resolve(url);
+              return;
+            }
+          }
+          reject(new Error("Ảnh QR quá lớn. Hãy cắt sát phần mã QR rồi chọn lại nhé."));
+        };
+        img.src = String(reader.result);
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
   function buildInvoiceData(roomIdx, y, m) {
     const cfg = state.config;
     const room = cfg.rooms[roomIdx];
@@ -338,6 +392,7 @@
       bankName: cfg.bankName,
       bankHolder: cfg.bankHolder,
       bankStk: cfg.bankStk,
+      qrSrc: getActiveQrSrc(),
       curPeriod: fmtPeriod(y, m),
       nextPeriod: fmtPeriod(next.y, next.m),
       curTag: `T${pad2(m)}-${y}`,
@@ -537,7 +592,7 @@
             </div>
           </div>
           <div class="qr-wrap">
-            <img src="./icons/vietqr.png" alt="VietQR MB Bank - ${esc(inv.bankHolder)} - ${esc(inv.bankStk)}" />
+            <img src="${esc(inv.qrSrc)}" alt="VietQR - ${esc(inv.bankHolder)} - ${esc(inv.bankStk)}" />
           </div>
         </div>
         <div class="inv-card-actions">
@@ -959,6 +1014,18 @@
     document.getElementById("cfg-wct4-price").value = cfg.wcT4Price;
     document.getElementById("cfg-wct4-init").value = cfg.wcT4Init;
 
+    const qrPrev = document.getElementById("cfg-qr-preview");
+    const qrStat = document.getElementById("cfg-qr-status");
+    const qrReset = document.getElementById("btn-qr-reset");
+    if (qrPrev && qrStat && qrReset) {
+      const custom = hasCustomQr();
+      qrPrev.src = getActiveQrSrc();
+      qrStat.textContent = custom
+        ? "Đang dùng: Mã QR tùy chỉnh (đã lưu)"
+        : "Đang dùng: Mã QR mặc định (MB Bank)";
+      qrReset.hidden = !custom;
+    }
+
     const t3Ppl = roomMemberCount(cfg.rooms[0]) + roomMemberCount(cfg.rooms[1]);
     const t4Ppl = roomMemberCount(cfg.rooms[2]) + roomMemberCount(cfg.rooms[3]);
 
@@ -1227,6 +1294,33 @@
 
     // Settings
     document.getElementById("btn-save-settings").addEventListener("click", saveSettings);
+    document.getElementById("btn-qr-upload").addEventListener("click", () => {
+      document.getElementById("cfg-qr-file").click();
+    });
+    document.getElementById("cfg-qr-file").addEventListener("change", async (e) => {
+      const file = e.target.files && e.target.files[0];
+      e.target.value = "";
+      if (!file) return;
+      try {
+        showToast("Đang xử lý ảnh QR...");
+        const dataUrl = await compressQrImage(file);
+        state.config.qrDataUrl = dataUrl;
+        persistState(true);
+        renderSettings();
+        renderInvoices();
+        showToast("Đã cập nhật mã QR mới!");
+      } catch (err) {
+        alert((err && err.message) || "Không cập nhật được ảnh QR!");
+      }
+    });
+    document.getElementById("btn-qr-reset").addEventListener("click", () => {
+      if (!confirm("Đổi lại về mã QR mặc định (MB Bank - 300306789)?")) return;
+      delete state.config.qrDataUrl;
+      persistState(true);
+      renderSettings();
+      renderInvoices();
+      showToast("Đã quay về mã QR mặc định!");
+    });
     document.getElementById("btn-backup").addEventListener("click", backupJSON);
     document.getElementById("btn-restore").addEventListener("click", () => document.getElementById("file-restore").click());
     document.getElementById("file-restore").addEventListener("change", (e) => {
@@ -1244,42 +1338,19 @@
       showToast("Đã đặt lại dữ liệu gốc!");
     });
 
-    // Cloud Sync controls
-    const btnIn = document.getElementById("btn-cloud-signin");
-    const btnUp = document.getElementById("btn-cloud-signup");
+    // Cloud Sync controls (Firebase Google Sign-In)
+    const btnGoogle = document.getElementById("btn-cloud-google");
     const btnSyncNow = document.getElementById("btn-cloud-sync-now");
     const btnOut = document.getElementById("btn-cloud-signout");
-    const emailInput = document.getElementById("cloud-email");
-    const pwInput = document.getElementById("cloud-password");
 
-    btnIn.addEventListener("click", async () => {
+    btnGoogle.addEventListener("click", async () => {
       setCloudMsg("", "");
-      btnIn.disabled = true;
-      btnUp.disabled = true;
-      const res = await window.CloudSync.signIn(emailInput.value, pwInput.value);
-      btnIn.disabled = false;
-      btnUp.disabled = false;
+      btnGoogle.disabled = true;
+      const res = await window.CloudSync.signInWithGoogle();
+      btnGoogle.disabled = false;
       if (!res.ok) {
         setCloudMsg(res.error, "err");
       } else {
-        pwInput.value = "";
-        setCloudMsg("", "");
-      }
-    });
-
-    btnUp.addEventListener("click", async () => {
-      setCloudMsg("", "");
-      btnIn.disabled = true;
-      btnUp.disabled = true;
-      const res = await window.CloudSync.signUp(emailInput.value, pwInput.value);
-      btnIn.disabled = false;
-      btnUp.disabled = false;
-      if (!res.ok) {
-        setCloudMsg(res.error, "err");
-      } else if (res.needsConfirmation) {
-        setCloudMsg(res.message, "ok");
-      } else {
-        pwInput.value = "";
         setCloudMsg("", "");
       }
     });
@@ -1291,7 +1362,7 @@
     });
 
     btnOut.addEventListener("click", async () => {
-      if (!confirm("Đăng xuất đồng bộ đám mây trên máy này?\n(Dữ liệu đang lưu trên máy vẫn được giữ nguyên.)")) return;
+      if (!confirm("Đăng xuất Google trên máy này?\n(Dữ liệu đang lưu trên máy vẫn được giữ nguyên.)")) return;
       await window.CloudSync.signOut();
       setCloudMsg("", "");
     });
