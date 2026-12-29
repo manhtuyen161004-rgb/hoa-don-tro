@@ -116,8 +116,17 @@
     };
   }
 
+  const hadSavedLocalAtBoot = (() => {
+    try {
+      return Boolean(localStorage.getItem(STORAGE_KEY));
+    } catch (_) {
+      return false;
+    }
+  })();
+
   let state = loadState();
   let showKwh = false;
+  let swReady = false;
 
   function loadState() {
     try {
@@ -134,11 +143,14 @@
     return createDefaultState();
   }
 
-  function persistState() {
+  function persistState(dirty = false) {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch (_) {
       showToast("Không lưu được vào bộ nhớ thiết bị!");
+    }
+    if (dirty && window.CloudSync) {
+      window.CloudSync.markLocalChanged();
     }
   }
 
@@ -556,7 +568,7 @@
         else cur.note = inp.value.trim();
         if (cur.amount === 0 && !cur.note) delete state.adjustments[key];
         else state.adjustments[key] = cur;
-        persistState();
+        persistState(true);
         renderInvoices();
       });
     });
@@ -778,7 +790,7 @@
     sortMeters();
     state.viewMonth = state.entryMonth;
     state.viewYear = state.entryYear;
-    persistState();
+    persistState(true);
     populateMonthYearSelect(document.getElementById("view-month"), document.getElementById("view-year"), state.viewMonth, state.viewYear);
     renderMeterInputs();
     renderInvoices();
@@ -843,7 +855,7 @@
         sortMeters();
         state.viewMonth = m;
         state.viewYear = y;
-        persistState();
+        persistState(true);
         populateMonthYearSelect(document.getElementById("view-month"), document.getElementById("view-year"), m, y);
         renderMeterInputs();
         renderInvoices();
@@ -864,7 +876,7 @@
     sortMeters();
     state.viewMonth = m;
     state.viewYear = y;
-    persistState();
+    persistState(true);
     populateMonthYearSelect(document.getElementById("view-month"), document.getElementById("view-year"), m, y);
     renderMeterInputs();
     renderInvoices();
@@ -923,7 +935,7 @@
         e.stopPropagation();
         if (!confirm(`Xóa dữ liệu số điện tháng ${fmtPeriod(yy, mm)}?`)) return;
         state.meters = state.meters.filter((r) => r.ym !== row.ym);
-        persistState();
+        persistState(true);
         renderMeterInputs();
         renderInvoices();
         showToast(`Đã xóa tháng ${fmtPeriod(yy, mm)}`);
@@ -1041,7 +1053,7 @@
       ];
     });
 
-    persistState();
+    persistState(true);
     renderSettings();
     renderMeterInputs();
     renderInvoices();
@@ -1066,7 +1078,7 @@
           throw new Error("invalid");
         }
         state = parsed;
-        persistState();
+        persistState(true);
         initSelectors();
         renderInvoices();
         renderMeterInputs();
@@ -1084,6 +1096,87 @@
     populateMonthYearSelect(document.getElementById("entry-month"), document.getElementById("entry-year"), state.entryMonth, state.entryYear);
   }
 
+  function switchTab(tabId) {
+    document.querySelectorAll(".nav-btn").forEach((b) => {
+      b.classList.toggle("active", b.dataset.tab === tabId);
+    });
+    document.querySelectorAll(".tab-panel").forEach((p) => {
+      p.classList.toggle("active", p.id === tabId);
+    });
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function setCloudMsg(text, kind) {
+    const el = document.getElementById("cloud-auth-msg");
+    if (!el) return;
+    if (!text) {
+      el.hidden = true;
+      el.textContent = "";
+      el.className = "cloud-msg";
+      return;
+    }
+    el.hidden = false;
+    el.textContent = text;
+    el.className = `cloud-msg${kind === "err" ? " cloud-msg-err" : kind === "ok" ? " cloud-msg-ok" : ""}`;
+  }
+
+  function renderCloudUI(info) {
+    const statusEl = document.getElementById("offline-status");
+    const badge = document.getElementById("cloud-badge");
+    const authBox = document.getElementById("cloud-auth-box");
+    const signedBox = document.getElementById("cloud-signedin-box");
+    const emailEl = document.getElementById("cloud-user-email");
+    const lastEl = document.getElementById("cloud-last-sync");
+    const errEl = document.getElementById("cloud-sync-err");
+
+    if (!info) return;
+
+    if (info.signedIn) {
+      authBox.hidden = true;
+      signedBox.hidden = false;
+      emailEl.textContent = info.email;
+      lastEl.textContent = window.CloudSync.fmtVnTime(info.lastSyncedAt || info.cloudUpdatedAt);
+      if (info.lastSyncError) {
+        errEl.hidden = false;
+        errEl.textContent = info.lastSyncError;
+      } else {
+        errEl.hidden = true;
+        errEl.textContent = "";
+      }
+    } else {
+      authBox.hidden = false;
+      signedBox.hidden = true;
+      if (info.lastSyncError) setCloudMsg(info.lastSyncError, "err");
+    }
+
+    if (info.status === "syncing") {
+      badge.className = "status-badge badge-new";
+      badge.textContent = "↻ Đang đồng bộ";
+      statusEl.className = "offline-pill syncing";
+      statusEl.textContent = "↻ Đồng bộ";
+    } else if (info.status === "synced") {
+      badge.className = "status-badge badge-saved";
+      badge.textContent = "☁ Đã đồng bộ";
+      statusEl.className = "offline-pill synced";
+      statusEl.textContent = "☁ Đã lưu";
+    } else if (info.status === "pending") {
+      badge.className = "status-badge badge-new";
+      badge.textContent = "⏳ Chờ đồng bộ";
+      statusEl.className = "offline-pill pending";
+      statusEl.textContent = "☁ Chờ mạng";
+    } else if (info.status === "error") {
+      badge.className = "status-badge badge-vacant";
+      badge.textContent = "⚠ Lỗi mạng";
+      statusEl.className = "offline-pill error";
+      statusEl.textContent = "⚠ Đồng bộ";
+    } else {
+      badge.className = "status-badge badge-vacant";
+      badge.textContent = "Chưa bật";
+      statusEl.className = "offline-pill";
+      statusEl.textContent = swReady ? "Offline OK" : "Lưu trên máy";
+    }
+  }
+
   function init() {
     initSelectors();
     renderInvoices();
@@ -1092,24 +1185,23 @@
 
     // Bottom tabs
     document.querySelectorAll(".nav-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        document.querySelectorAll(".nav-btn").forEach((b) => b.classList.remove("active"));
-        document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
-        btn.classList.add("active");
-        document.getElementById(btn.dataset.tab).classList.add("active");
-        window.scrollTo({ top: 0, behavior: "smooth" });
-      });
+      btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+    });
+
+    // Header pill jumps to Cloud Sync card
+    document.getElementById("offline-status").addEventListener("click", () => {
+      switchTab("tab-settings");
     });
 
     // Invoice month/year selectors
     document.getElementById("view-month").addEventListener("change", (e) => {
       state.viewMonth = Number(e.target.value);
-      persistState();
+      persistState(false);
       renderInvoices();
     });
     document.getElementById("view-year").addEventListener("change", (e) => {
       state.viewYear = Number(e.target.value);
-      persistState();
+      persistState(false);
       renderInvoices();
     });
     document.getElementById("btn-export-all").addEventListener("click", exportAllInvoices);
@@ -1117,12 +1209,12 @@
     // Meter entry month/year selectors
     document.getElementById("entry-month").addEventListener("change", (e) => {
       state.entryMonth = Number(e.target.value);
-      persistState();
+      persistState(false);
       renderMeterInputs();
     });
     document.getElementById("entry-year").addEventListener("change", (e) => {
       state.entryYear = Number(e.target.value);
-      persistState();
+      persistState(false);
       renderMeterInputs();
     });
     document.getElementById("btn-save-meters").addEventListener("click", () => saveMeters(false));
@@ -1144,7 +1236,7 @@
     document.getElementById("btn-reset").addEventListener("click", () => {
       if (!confirm("Đặt lại toàn bộ dữ liệu về bản gốc đọc từ Excel v5?")) return;
       state = createDefaultState();
-      persistState();
+      persistState(true);
       initSelectors();
       renderInvoices();
       renderMeterInputs();
@@ -1152,16 +1244,84 @@
       showToast("Đã đặt lại dữ liệu gốc!");
     });
 
+    // Cloud Sync controls
+    const btnIn = document.getElementById("btn-cloud-signin");
+    const btnUp = document.getElementById("btn-cloud-signup");
+    const btnSyncNow = document.getElementById("btn-cloud-sync-now");
+    const btnOut = document.getElementById("btn-cloud-signout");
+    const emailInput = document.getElementById("cloud-email");
+    const pwInput = document.getElementById("cloud-password");
+
+    btnIn.addEventListener("click", async () => {
+      setCloudMsg("", "");
+      btnIn.disabled = true;
+      btnUp.disabled = true;
+      const res = await window.CloudSync.signIn(emailInput.value, pwInput.value);
+      btnIn.disabled = false;
+      btnUp.disabled = false;
+      if (!res.ok) {
+        setCloudMsg(res.error, "err");
+      } else {
+        pwInput.value = "";
+        setCloudMsg("", "");
+      }
+    });
+
+    btnUp.addEventListener("click", async () => {
+      setCloudMsg("", "");
+      btnIn.disabled = true;
+      btnUp.disabled = true;
+      const res = await window.CloudSync.signUp(emailInput.value, pwInput.value);
+      btnIn.disabled = false;
+      btnUp.disabled = false;
+      if (!res.ok) {
+        setCloudMsg(res.error, "err");
+      } else if (res.needsConfirmation) {
+        setCloudMsg(res.message, "ok");
+      } else {
+        pwInput.value = "";
+        setCloudMsg("", "");
+      }
+    });
+
+    btnSyncNow.addEventListener("click", async () => {
+      btnSyncNow.disabled = true;
+      await window.CloudSync.syncNow();
+      btnSyncNow.disabled = false;
+    });
+
+    btnOut.addEventListener("click", async () => {
+      if (!confirm("Đăng xuất đồng bộ đám mây trên máy này?\n(Dữ liệu đang lưu trên máy vẫn được giữ nguyên.)")) return;
+      await window.CloudSync.signOut();
+      setCloudMsg("", "");
+    });
+
     // Offline Service Worker registration
-    const statusEl = document.getElementById("offline-status");
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("./sw.js").then(() => {
-        statusEl.textContent = "Offline OK";
+        swReady = true;
+        if (window.CloudSync) renderCloudUI(window.CloudSync.getInfo());
       }).catch(() => {
-        statusEl.textContent = "Chế độ trình duyệt";
+        swReady = false;
+        if (window.CloudSync) renderCloudUI(window.CloudSync.getInfo());
       });
-    } else {
-      statusEl.textContent = "Chế độ trình duyệt";
+    }
+
+    if (window.CloudSync) {
+      window.CloudSync.init({
+        getState: () => state,
+        hasLocalData: () => hadSavedLocalAtBoot,
+        onRemoteState: (remoteState) => {
+          state = remoteState;
+          persistState(false);
+          initSelectors();
+          renderInvoices();
+          renderMeterInputs();
+          renderSettings();
+        },
+        onStatusChange: renderCloudUI,
+        showToast
+      });
     }
   }
 
