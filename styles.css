@@ -75,6 +75,7 @@ html, body {
 
 .offline-pill {
   flex-shrink: 0;
+  font-family: inherit;
   font-size: 10.5px;
   font-weight: 700;
   padding: 4px 8px;
@@ -82,6 +83,64 @@ html, body {
   background: rgba(255, 255, 255, 0.16);
   color: #fff;
   border: 1px solid rgba(255, 255, 255, 0.28);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.offline-pill.synced {
+  background: rgba(16, 185, 129, 0.24);
+  border-color: rgba(167, 243, 208, 0.55);
+}
+
+.offline-pill.pending,
+.offline-pill.syncing {
+  background: rgba(245, 158, 11, 0.28);
+  border-color: rgba(253, 230, 138, 0.6);
+}
+
+.offline-pill.error {
+  background: rgba(239, 68, 68, 0.3);
+  border-color: rgba(254, 202, 202, 0.65);
+}
+
+.cloud-card {
+  border-color: #BFDBFE;
+  background: linear-gradient(180deg, #F8FBFF 0%, #FFFFFF 45%);
+}
+
+.cloud-meta {
+  background: #F1F5F9;
+  border-radius: 9px;
+  padding: 8px 10px;
+  font-size: 12.5px;
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.cloud-msg {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--ice);
+  color: var(--navy);
+  border: 1px solid #BFDBFE;
+  line-height: 1.45;
+}
+
+.cloud-msg.cloud-msg-err {
+  background: var(--red-bg);
+  color: var(--red);
+  border-color: #FCA5A5;
+}
+
+.cloud-msg.cloud-msg-ok {
+  background: var(--teal-bg);
+  color: var(--teal);
+  border-color: #99F6E4;
 }
 
 .container {
@@ -136,7 +195,7 @@ html, body {
   color: var(--muted);
 }
 
-select, input[type="text"], input[type="number"], input[type="tel"] {
+select, input[type="text"], input[type="number"], input[type="tel"], input[type="email"], input[type="password"] {
   width: 100%;
   padding: 10px 11px;
   font-size: 15px;
