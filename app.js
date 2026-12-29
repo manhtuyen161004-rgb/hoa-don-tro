@@ -231,12 +231,34 @@
     state.meters.sort((a, b) => a.ym.localeCompare(b.ym));
   }
 
+  function isNumVal(v) {
+    return v !== null && v !== undefined && v !== "" && !Number.isNaN(Number(v));
+  }
+
+  function shortGivenName(fullName) {
+    const cleaned = String(fullName || "").replace(/\(.*?\)/g, "").trim();
+    if (!cleaned) return "";
+    const parts = cleaned.split(/\s+/);
+    return parts[parts.length - 1];
+  }
+
+  function roomShortNames(room) {
+    const names = room.members
+      .map((m) => shortGivenName(m.name))
+      .filter(Boolean);
+    return names.length ? names.join(", ") : "Trống";
+  }
+
   function getPrevReadings(targetYM) {
     sortMeters();
-    let prev = getBaseline();
-    for (const row of state.meters) {
-      if (row.ym < targetYM) prev = row;
-      else break;
+    const base = getBaseline();
+    const prev = { ...base };
+    for (const key of ["vsT3", "pn1T3", "vsT4", "pn1T4", "pn2T4"]) {
+      for (const row of state.meters) {
+        if (row.ym < targetYM && isNumVal(row[key])) {
+          prev[key] = Number(row[key]);
+        }
+      }
     }
     return prev;
   }
@@ -253,19 +275,22 @@
     const curRow = findMeterRow(ym);
     const prevRow = getPrevReadings(ym);
 
-    const hasSavedMeters = Boolean(curRow);
     const roomKey = ["", "pn1T3", "pn1T4", "pn2T4"][roomIdx];
     const wcKey = roomIdx === 1 ? "vsT3" : "vsT4";
     const wcPrice = roomIdx === 1 ? Number(cfg.wcT3Price) || 0 : Number(cfg.wcT4Price) || 0;
 
+    const hasRoomMeter = Boolean(curRow && isNumVal(curRow[roomKey]));
+    const hasWcMeter = Boolean(curRow && isNumVal(curRow[wcKey]));
+    const hasSavedMeters = hasRoomMeter || hasWcMeter;
+
     const roomOld = Number(prevRow[roomKey]) || 0;
-    const roomNew = hasSavedMeters ? Number(curRow[roomKey]) || 0 : roomOld;
-    const roomKwh = hasSavedMeters ? Math.max(0, roomNew - roomOld) : 0;
+    const roomNew = hasRoomMeter ? Number(curRow[roomKey]) : roomOld;
+    const roomKwh = hasRoomMeter ? Math.max(0, roomNew - roomOld) : 0;
     const elecAmt = roomKwh * (Number(room.elecPrice) || 0);
 
     const wcOld = Number(prevRow[wcKey]) || 0;
-    const wcNew = hasSavedMeters ? Number(curRow[wcKey]) || 0 : wcOld;
-    const wcKwh = hasSavedMeters ? Math.max(0, wcNew - wcOld) : 0;
+    const wcNew = hasWcMeter ? Number(curRow[wcKey]) : wcOld;
+    const wcKwh = hasWcMeter ? Math.max(0, wcNew - wcOld) : 0;
     const wcTotal = wcKwh * wcPrice;
 
     const membersCount = roomMemberCount(room);
@@ -312,6 +337,8 @@
       memberPhonesLine: activePhones.length ? activePhones.join("   |   ") : "(chưa cập nhật)",
       rent,
       hasSavedMeters,
+      hasRoomMeter,
+      hasWcMeter,
       roomOld,
       roomNew,
       roomKwh,
@@ -431,7 +458,7 @@
               <td class="num">${fmtVND(inv.elecAmt)}</td>
             </tr>
             <tr class="inv-subrow">
-              <td colspan="4">↳ ${inv.hasSavedMeters ? `Chỉ số cũ: ${inv.roomOld} | mới: ${inv.roomNew} (${inv.roomKwh} số)` : "Chưa lưu số điện tháng này"}</td>
+              <td colspan="4">↳ ${inv.hasRoomMeter ? `Chỉ số cũ: ${inv.roomOld} | mới: ${inv.roomNew} (${inv.roomKwh} số)` : "Chưa nhập số điện phòng tháng này"}</td>
             </tr>
             <tr>
               <td>Điện VS ${esc(inv.floor)}</td>
@@ -440,7 +467,7 @@
               <td class="num">${fmtVND(inv.wcAmt)}</td>
             </tr>
             <tr class="inv-subrow">
-              <td colspan="4">↳ ${inv.hasSavedMeters ? `VS ${esc(inv.floor)}: ${inv.wcOld} → ${inv.wcNew} (${inv.wcKwh} kWh = ${fmtVND(inv.wcTotal)}) ÷ ${inv.floorPpl} TV ${esc(inv.wcNoteTail)}` : "Chưa lưu số điện VS tháng này"}</td>
+              <td colspan="4">↳ ${inv.hasWcMeter ? `VS ${esc(inv.floor)}: ${inv.wcOld} → ${inv.wcNew} (${inv.wcKwh} kWh = ${fmtVND(inv.wcTotal)}) ÷ ${inv.floorPpl} TV ${esc(inv.wcNoteTail)}` : "Chưa nhập số điện VS tháng này"}</td>
             </tr>
             <tr>
               <td>Dịch vụ trọn gói</td>
@@ -606,40 +633,61 @@
 
   // ===== TAB 2: METERS & ARCHIVE =====
   const METER_DEFS = [
-    { key: "vsT3", name: "Điện VS T3", desc: "Chia Chủ T3 & PN1 T3", isWc: true },
-    { key: "pn1T3", name: "Điện PN1 T3", desc: "Riêng phòng PN1 T3", isWc: false },
-    { key: "vsT4", name: "Điện VS T4", desc: "Chia PN1 T4 & PN2 T4", isWc: true },
-    { key: "pn1T4", name: "Điện PN1 T4", desc: "Riêng phòng PN1 T4", isWc: false },
-    { key: "pn2T4", name: "Điện PN2 T4", desc: "Riêng phòng PN2 T4", isWc: false }
+    { key: "vsT3", name: "Điện VS T3", isWc: true },
+    { key: "pn1T3", name: "Điện PN1 T3", isWc: false, roomIdx: 1 },
+    { key: "vsT4", name: "Điện VS T4", isWc: true },
+    { key: "pn1T4", name: "Điện PN1 T4", isWc: false, roomIdx: 2 },
+    { key: "pn2T4", name: "Điện PN2 T4", isWc: false, roomIdx: 3 }
   ];
+
+  function meterSubtitle(def) {
+    const rooms = state.config.rooms;
+    if (def.key === "vsT3") return `Chia Chủ T3 & ${roomShortNames(rooms[1])}`;
+    if (def.key === "vsT4") return `Chia ${roomShortNames(rooms[2])} & ${roomShortNames(rooms[3])}`;
+    return roomShortNames(rooms[def.roomIdx]);
+  }
+
+  function countSavedInRow(row) {
+    if (!row) return 0;
+    return METER_DEFS.filter((d) => isNumVal(row[d.key])).length;
+  }
 
   function renderMeterInputs() {
     const ym = ymKey(state.entryYear, state.entryMonth);
     const saved = findMeterRow(ym);
     const prev = getPrevReadings(ym);
+    const savedCnt = countSavedInRow(saved);
     const badge = document.getElementById("entry-status-badge");
-    if (saved) {
+    if (savedCnt === 5) {
       badge.className = "status-badge badge-saved";
-      badge.textContent = "✔ Đã lưu (dùng CẬP NHẬT)";
+      badge.textContent = "✔ Đã lưu 5/5";
+    } else if (savedCnt > 0) {
+      badge.className = "status-badge badge-saved";
+      badge.textContent = `◐ Đã lưu ${savedCnt}/5`;
     } else {
       badge.className = "status-badge badge-new";
-      badge.textContent = "• Chưa lưu (dùng LƯU)";
+      badge.textContent = "• Chưa lưu";
     }
 
     const box = document.getElementById("meter-inputs-container");
     box.innerHTML = "";
     for (const def of METER_DEFS) {
       const oldV = Number(prev[def.key]) || 0;
-      const newV = saved ? saved[def.key] : "";
+      const newV = saved && isNumVal(saved[def.key]) ? saved[def.key] : "";
       const kwh = newV !== "" ? Math.max(0, Number(newV) - oldV) : "";
       const warn = newV !== "" && Number(newV) < oldV;
+      const subLabel = meterSubtitle(def);
+      const isRoom = !def.isWc;
 
       const el = document.createElement("div");
       el.className = `meter-item${def.isWc ? " wc" : ""}${warn ? " warn" : ""}`;
       el.innerHTML = `
         <div class="meter-top">
-          <span class="meter-name">${def.name}</span>
-          <span class="meter-desc">${def.desc}</span>
+          <div class="meter-title-wrap">
+            <span class="meter-name">${def.name}</span>
+            ${isRoom ? `<span class="meter-tenant-tag${subLabel === "Trống" ? " empty" : ""}">${esc(subLabel)}</span>` : `<span class="meter-desc">${esc(subLabel)}</span>`}
+          </div>
+          <button type="button" class="meter-save-one" data-mkey="${def.key}">${newV !== "" ? "Sửa" : "Lưu"}</button>
         </div>
         <div class="meter-grid">
           <div class="meter-old">
@@ -674,27 +722,91 @@
       });
     });
 
+    box.querySelectorAll(".meter-save-one").forEach((btn) => {
+      btn.addEventListener("click", () => saveSingleMeter(btn.dataset.mkey));
+    });
+
     renderHistoryTable();
   }
 
-  function readMeterFormValues() {
+  function validatePeriodForSave() {
+    const y = state.entryYear;
+    const m = state.entryMonth;
+    if (y < 2026 || (y === 2026 && m < 11)) {
+      alert("Hóa đơn chỉ bắt đầu từ Tháng 11 năm 2026 trở đi!");
+      return false;
+    }
+    return true;
+  }
+
+  function emptyMeterRow(ym) {
+    return { ym, vsT3: null, pn1T3: null, vsT4: null, pn1T4: null, pn2T4: null, savedAt: nowStamp() };
+  }
+
+  function saveSingleMeter(key) {
+    if (!validatePeriodForSave()) return;
+    const def = METER_DEFS.find((d) => d.key === key);
+    const inp = document.querySelector(`.meter-in[data-mkey="${key}"]`);
+    if (!inp || inp.value.trim() === "") {
+      alert(`Vui lòng nhập chỉ số cho ${def.name}!`);
+      return;
+    }
+    const num = Number(inp.value);
+    if (Number.isNaN(num) || num < 0) {
+      alert("Chỉ số công tơ phải là số không âm (>= 0)!");
+      return;
+    }
+    const ym = ymKey(state.entryYear, state.entryMonth);
+    const lbl = fmtPeriod(state.entryYear, state.entryMonth);
+    const prev = getPrevReadings(ym);
+    if (num < (Number(prev[key]) || 0)) {
+      if (!confirm(`Cảnh báo: ${def.name} MỚI (${num}) nhỏ hơn CS cũ (${prev[key]}).\nBạn có chắc muốn lưu không?`)) {
+        return;
+      }
+    }
+    let row = findMeterRow(ym);
+    const existedVal = row && isNumVal(row[key]);
+    if (existedVal && !confirm(`Cập nhật lại ${def.name} tháng ${lbl} thành ${Math.round(num)}?`)) {
+      return;
+    }
+    if (!row) {
+      row = emptyMeterRow(ym);
+      state.meters.push(row);
+    }
+    row[key] = Math.round(num);
+    row.savedAt = nowStamp();
+    sortMeters();
+    state.viewMonth = state.entryMonth;
+    state.viewYear = state.entryYear;
+    persistState();
+    populateMonthYearSelect(document.getElementById("view-month"), document.getElementById("view-year"), state.viewMonth, state.viewYear);
+    renderMeterInputs();
+    renderInvoices();
+    showToast(`Đã lưu ${def.name} (${lbl}): ${Math.round(num)}`);
+  }
+
+  function readEnteredMeterValues() {
     const vals = {};
+    let enteredCount = 0;
     let hasLower = false;
     const ym = ymKey(state.entryYear, state.entryMonth);
     const prev = getPrevReadings(ym);
     for (const def of METER_DEFS) {
       const inp = document.querySelector(`.meter-in[data-mkey="${def.key}"]`);
-      if (!inp || inp.value.trim() === "") {
-        alert("Vui lòng nhập đủ cả 5 chỉ số công tơ điện!");
-        return null;
-      }
-      const num = Number(inp.value);
+      const raw = inp ? inp.value.trim() : "";
+      if (raw === "") continue;
+      const num = Number(raw);
       if (Number.isNaN(num) || num < 0) {
-        alert("Chỉ số công tơ phải là số không âm (>= 0)!");
+        alert(`Chỉ số ${def.name} phải là số không âm (>= 0)!`);
         return null;
       }
       if (num < (Number(prev[def.key]) || 0)) hasLower = true;
       vals[def.key] = Math.round(num);
+      enteredCount++;
+    }
+    if (enteredCount === 0) {
+      alert("Vui lòng nhập ít nhất 1 chỉ số công tơ điện!");
+      return null;
     }
     if (hasLower) {
       if (!confirm("Cảnh báo: Có chỉ số điện MỚI nhỏ hơn chỉ số CŨ tháng trước (ví dụ thay đồng hồ mới).\nBạn có chắc chắn muốn tiếp tục lưu không?")) {
@@ -705,32 +817,48 @@
   }
 
   function saveMeters(isUpdate) {
+    if (!validatePeriodForSave()) return;
     const y = state.entryYear;
     const m = state.entryMonth;
-    if (y < 2026 || (y === 2026 && m < 11)) {
-      alert("Hóa đơn chỉ bắt đầu từ Tháng 11 năm 2026 trở đi!");
-      return;
-    }
     const ym = ymKey(y, m);
     const lbl = fmtPeriod(y, m);
     const existing = findMeterRow(ym);
 
-    if (!isUpdate && existing) {
-      alert(`Tháng ${lbl} đã được lưu trước đó!\nNếu bạn muốn sửa lại số điện (do lỡ ấn nhầm), vui lòng bấm nút CẬP NHẬT.`);
-      return;
-    }
-
-    const vals = readMeterFormValues();
+    const vals = readEnteredMeterValues();
     if (!vals) return;
+    const keys = Object.keys(vals);
 
-    if (isUpdate && existing) {
-      if (!confirm(`Bạn có chắc muốn CẬP NHẬT lại số điện tháng ${lbl}?`)) return;
+    if (!isUpdate && existing) {
+      // Allow saving previously-empty meters without forcing overwrite; warn only if colliding with already-saved keys!
+      const conflicts = keys.filter((k) => isNumVal(existing[k]));
+      if (conflicts.length > 0 && conflicts.length === keys.length) {
+        alert(`Các đồng hồ này của tháng ${lbl} đã được lưu trước đó!\nNếu bạn muốn sửa lại số điện, vui lòng bấm nút CẬP NHẬT.`);
+        return;
+      }
+      if (conflicts.length > 0) {
+        const added = keys.filter((k) => !isNumVal(existing[k]));
+        if (!added.length) return;
+        for (const k of added) existing[k] = vals[k];
+        existing.savedAt = nowStamp();
+        sortMeters();
+        state.viewMonth = m;
+        state.viewYear = y;
+        persistState();
+        populateMonthYearSelect(document.getElementById("view-month"), document.getElementById("view-year"), m, y);
+        renderMeterInputs();
+        renderInvoices();
+        showToast(`Đã lưu thêm ${added.length} đồng hồ tháng ${lbl}!`);
+        return;
+      }
+      Object.assign(existing, vals, { savedAt: nowStamp() });
+    } else if (isUpdate && existing) {
+      if (!confirm(`Cập nhật ${keys.length} đồng hồ đã nhập của tháng ${lbl}?\n(Các ô để trống vẫn giữ nguyên số cũ đã lưu.)`)) return;
       Object.assign(existing, vals, { savedAt: nowStamp() });
     } else if (isUpdate && !existing) {
-      if (!confirm(`Tháng ${lbl} chưa có trong sổ lưu trữ. Bạn có muốn LƯU MỚI ngay không?`)) return;
-      state.meters.push({ ym, ...vals, savedAt: nowStamp() });
+      if (!confirm(`Tháng ${lbl} chưa có trong sổ lưu trữ. Bạn có muốn LƯU MỚI ${keys.length} đồng hồ đã nhập không?`)) return;
+      state.meters.push({ ...emptyMeterRow(ym), ...vals });
     } else {
-      state.meters.push({ ym, ...vals, savedAt: nowStamp() });
+      state.meters.push({ ...emptyMeterRow(ym), ...vals });
     }
 
     sortMeters();
@@ -740,7 +868,7 @@
     populateMonthYearSelect(document.getElementById("view-month"), document.getElementById("view-year"), m, y);
     renderMeterInputs();
     renderInvoices();
-    showToast(isUpdate && existing ? `Đã cập nhật tháng ${lbl}!` : `Đã lưu tháng ${lbl}!`);
+    showToast(isUpdate && existing ? `Đã cập nhật ${keys.length} đồng hồ (${lbl})!` : `Đã lưu ${keys.length} đồng hồ (${lbl})!`);
   }
 
   function renderHistoryTable() {
@@ -762,10 +890,16 @@
     `;
     tbody.appendChild(baseTr);
 
-    let prev = base;
+    const lastVal = { ...base };
     for (const row of state.meters) {
       const [yy, mm] = row.ym.split("-").map(Number);
-      const disp = (k) => showKwh ? Math.max(0, row[k] - prev[k]) : row[k];
+      const disp = (k) => {
+        if (!isNumVal(row[k])) return "—";
+        const num = Number(row[k]);
+        const out = showKwh ? Math.max(0, num - lastVal[k]) : num;
+        lastVal[k] = num;
+        return out;
+      };
       const tr = document.createElement("tr");
       tr.className = "data-row";
       tr.innerHTML = `
@@ -795,7 +929,6 @@
         showToast(`Đã xóa tháng ${fmtPeriod(yy, mm)}`);
       });
       tbody.appendChild(tr);
-      prev = row;
     }
   }
 
