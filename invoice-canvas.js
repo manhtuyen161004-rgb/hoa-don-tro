@@ -6,17 +6,31 @@
   "use strict";
 
   const FONT = 'Arial, "Segoe UI", Roboto, "Helvetica Neue", sans-serif';
-  let qrImagePromise = null;
+  let cachedQrSrc = null;
+  let cachedQrPromise = null;
 
-  function loadQRImage() {
-    if (qrImagePromise) return qrImagePromise;
-    qrImagePromise = new Promise((resolve) => {
+  function loadQRImage(src) {
+    const target = src && /^data:image\/(png|jpe?g|webp|gif);base64,/i.test(src)
+      ? src
+      : "./icons/vietqr.png";
+    if (cachedQrSrc === target && cachedQrPromise) return cachedQrPromise;
+    cachedQrSrc = target;
+    cachedQrPromise = new Promise((resolve) => {
       const img = new Image();
       img.onload = () => resolve(img);
-      img.onerror = () => resolve(null);
-      img.src = "./icons/vietqr.png";
+      img.onerror = () => {
+        if (target !== "./icons/vietqr.png") {
+          const fb = new Image();
+          fb.onload = () => resolve(fb);
+          fb.onerror = () => resolve(null);
+          fb.src = "./icons/vietqr.png";
+        } else {
+          resolve(null);
+        }
+      };
+      img.src = target;
     });
-    return qrImagePromise;
+    return cachedQrPromise;
   }
 
   function fmtVND(n) {
@@ -337,7 +351,7 @@
     drawText(ctx, footerNote, lx, py, { italic: true, size: 16.5, color: MUTED, maxWidth: boxW });
 
     // Draw exact VietQR image centered in right box
-    const qrImg = await loadQRImage();
+    const qrImg = await loadQRImage(inv.qrSrc);
     if (qrImg) {
       const maxH = payBodyH - 48;
       const maxW = rightW - 60;
