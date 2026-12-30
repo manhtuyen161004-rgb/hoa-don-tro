@@ -378,7 +378,6 @@
     const roomKwh = hasRoomMeter ? Math.max(0, roomNew - roomOld) : 0;
     const elecRaw = roomKwh * (Number(room.elecPrice) || 0);
     const elecAmt = ceilToThousand(elecRaw);
-    const elecRoundedUp = elecAmt > Math.round(elecRaw + 1e-6);
 
     const wcOld = Number(prevRow[wcKey]) || 0;
     const wcNew = hasWcMeter ? Number(curRow[wcKey]) : wcOld;
@@ -392,7 +391,6 @@
     const wcShareKwh = floorPpl > 0 ? (wcKwh * membersCount) / floorPpl : 0;
     const wcRaw = floorPpl > 0 ? (wcTotal * membersCount) / floorPpl : 0;
     const wcAmt = ceilToThousand(wcRaw);
-    const wcRoundedUp = wcAmt > Math.round(wcRaw + 1e-6);
 
     const svcPrice = Number(room.svcPrice) || 0;
     const svcAmt = membersCount * svcPrice;
@@ -408,7 +406,7 @@
     const activePhones = room.members.map((mb) => (mb.phone || "").trim()).filter(Boolean);
 
     const ownerPpl = roomMemberCount(cfg.rooms[0]);
-    const wcNoteTail = (roomIdx === 1 ? `(gồm ${ownerPpl} TV chủ T3)` : "(gồm PN1 T4 & PN2 T4)") + (wcRoundedUp ? " · làm tròn lên nghìn" : "");
+    const wcNoteTail = roomIdx === 1 ? `(gồm ${ownerPpl} TV chủ T3)` : "(gồm PN1 T4 & PN2 T4)";
 
     return {
       roomId: room.id,
@@ -441,7 +439,6 @@
       roomKwh,
       elecPrice: Number(room.elecPrice) || 0,
       elecAmt,
-      elecRoundedUp,
       wcOld,
       wcNew,
       wcKwh,
@@ -581,7 +578,7 @@
               <td class="num">${fmtVND(inv.elecAmt)}</td>
             </tr>
             <tr class="inv-subrow">
-              <td colspan="4">↳ ${inv.hasRoomMeter ? `Chỉ số cũ: ${inv.roomOld} | mới: ${inv.roomNew} (${inv.roomKwh} số)${inv.elecRoundedUp ? " · làm tròn lên nghìn" : ""}` : "Chưa nhập số điện phòng tháng này"}</td>
+              <td colspan="4">↳ ${inv.hasRoomMeter ? `Chỉ số cũ: ${inv.roomOld} | mới: ${inv.roomNew} (${inv.roomKwh} số)` : "Chưa nhập số điện phòng tháng này"}</td>
             </tr>
             <tr>
               <td>Điện VS ${esc(inv.floor)}</td>
