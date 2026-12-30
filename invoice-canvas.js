@@ -79,7 +79,7 @@
     const W = 1240;
     const PAD = 36;
     const IW = W - PAD * 2; // 1168
-    const H = 1680;
+    const H = 1740;
 
     const canvas = document.createElement("canvas");
     canvas.width = W;
