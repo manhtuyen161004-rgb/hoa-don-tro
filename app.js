@@ -874,9 +874,6 @@
     }
     let row = findMeterRow(ym);
     const existedVal = row && isNumVal(row[key]);
-    if (existedVal && !confirm(`Cập nhật lại ${def.name} tháng ${lbl} thành ${Math.round(num)}?`)) {
-      return;
-    }
     if (!row) {
       row = emptyMeterRow(ym);
       state.meters.push(row);
@@ -890,7 +887,7 @@
     populateMonthYearSelect(document.getElementById("view-month"), document.getElementById("view-year"), state.viewMonth, state.viewYear);
     renderMeterInputs();
     renderInvoices();
-    showToast(`Đã lưu ${def.name} (${lbl}): ${Math.round(num)}`);
+    showToast(existedVal ? `Đã cập nhật ${def.name} (${lbl}): ${Math.round(num)}` : `Đã lưu ${def.name} (${lbl}): ${Math.round(num)}`);
   }
 
   function readEnteredMeterValues() {
@@ -939,9 +936,6 @@
     let isOverwrite = false;
     if (existing) {
       isOverwrite = keys.some((k) => isNumVal(existing[k]));
-      if (isOverwrite && !confirm(`Cập nhật lại ${keys.length} đồng hồ đã nhập của tháng ${lbl}?\n(Các ô để trống vẫn giữ nguyên số cũ đã lưu.)`)) {
-        return;
-      }
       Object.assign(existing, vals, { savedAt: nowStamp() });
     } else {
       state.meters.push({ ...emptyMeterRow(ym), ...vals });
