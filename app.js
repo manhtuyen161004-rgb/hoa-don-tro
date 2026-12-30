@@ -543,7 +543,7 @@
           </thead>
           <tbody>
             <tr>
-              <td>Tiền thuê phòng</td>
+              <td>Tiền thuê phòng (tháng ${esc(inv.nextPeriod.slice(1))})</td>
               <td class="mid">${esc(inv.nextPeriod)}</td>
               <td class="mid">${fmtVND(inv.rent)}</td>
               <td class="num">${fmtVND(inv.rent)}</td>
