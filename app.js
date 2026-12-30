@@ -982,8 +982,11 @@
         if (e.target.closest(".hist-del-btn")) return;
         state.entryYear = yy;
         state.entryMonth = mm;
-        populateMonthYearSelect(document.getElementById("entry-month"), document.getElementById("entry-year"), mm, yy);
+        syncViewToEntry();
+        persistState(false);
+        initSelectors();
         renderMeterInputs();
+        renderInvoices();
         showToast(`Đã tải số ${fmtPeriod(yy, mm)} lên để sửa`);
       });
       tr.querySelector(".hist-del-btn").addEventListener("click", (e) => {
@@ -1158,6 +1161,11 @@
     reader.readAsText(file);
   }
 
+  function syncViewToEntry() {
+    state.viewMonth = state.entryMonth;
+    state.viewYear = state.entryYear;
+  }
+
   function initSelectors() {
     populateMonthYearSelect(document.getElementById("view-month"), document.getElementById("view-year"), state.viewMonth, state.viewYear);
     populateMonthYearSelect(document.getElementById("entry-month"), document.getElementById("entry-year"), state.entryMonth, state.entryYear);
@@ -1245,6 +1253,8 @@
   }
 
   function init() {
+    // Mặc định Tháng/Năm bên "Hóa đơn" luôn khớp theo "Nhập điện" khi mở app
+    syncViewToEntry();
     initSelectors();
     renderInvoices();
     renderMeterInputs();
@@ -1273,16 +1283,22 @@
     });
     document.getElementById("btn-export-all").addEventListener("click", exportAllInvoices);
 
-    // Meter entry month/year selectors
+    // Meter entry month/year selectors (Hóa đơn tự động nhảy theo bên Nhập điện)
     document.getElementById("entry-month").addEventListener("change", (e) => {
       state.entryMonth = Number(e.target.value);
+      syncViewToEntry();
       persistState(false);
+      populateMonthYearSelect(document.getElementById("view-month"), document.getElementById("view-year"), state.viewMonth, state.viewYear);
       renderMeterInputs();
+      renderInvoices();
     });
     document.getElementById("entry-year").addEventListener("change", (e) => {
       state.entryYear = Number(e.target.value);
+      syncViewToEntry();
       persistState(false);
+      populateMonthYearSelect(document.getElementById("view-month"), document.getElementById("view-year"), state.viewMonth, state.viewYear);
       renderMeterInputs();
+      renderInvoices();
     });
     document.getElementById("btn-save-meters").addEventListener("click", () => saveMeters(false));
     document.getElementById("btn-update-meters").addEventListener("click", () => saveMeters(true));
@@ -1384,6 +1400,7 @@
         hasLocalData: () => hadSavedLocalAtBoot,
         onRemoteState: (remoteState) => {
           state = remoteState;
+          syncViewToEntry();
           persistState(false);
           initSelectors();
           renderInvoices();
