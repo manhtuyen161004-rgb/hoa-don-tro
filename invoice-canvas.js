@@ -146,11 +146,11 @@
 
     // Row 2: Thành viên (1 horizontal line!)
     drawText(ctx, `Thành viên:   ${inv.memberNamesLine}`, PAD + 22, y + 69, {
-      bold: true, size: 20.5, color: BODY, maxWidth: IW - 44
+      bold: true, size: 24, color: NAVY, maxWidth: IW - 44
     });
     // Row 3: SĐT liên hệ (1 horizontal line!)
     drawText(ctx, `SĐT liên hệ:   ${inv.memberPhonesLine}`, PAD + 22, y + 111, {
-      size: 19.5, color: BODY, maxWidth: IW - 44
+      size: 21, color: BODY, maxWidth: IW - 44
     });
     y += metaH + 22;
 
