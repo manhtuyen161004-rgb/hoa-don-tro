@@ -49,10 +49,6 @@
           <button type="button" class="btn btn-navy btn-block" id="btn-export-all">
             Xuất ảnh JPG các hóa đơn
           </button>
-          <label class="checkbox-line">
-            <input type="checkbox" id="chk-skip-vacant" checked />
-            <span>Chỉ xuất phòng đang có người ở (bỏ qua phòng trống 0 TV)</span>
-          </label>
         </div>
       </div>
 
@@ -81,7 +77,7 @@
           <button type="button" class="btn btn-teal btn-block" id="btn-update-meters">CẬP NHẬT</button>
         </div>
         <p class="help-text">
-          • Bạn có thể cập nhật <strong>riêng 1 đồng hồ</strong> bằng nút <strong>Lưu / Sửa</strong> ngay trên từng ô, hoặc nhập 1–5 ô rồi bấm <strong>CẬP NHẬT</strong> bên dưới (các ô để trống sẽ giữ nguyên số cũ).<br />
+          • Bạn có thể cập nhật <strong>riêng 1 đồng hồ</strong> bằng nút <strong>Lưu / Sửa</strong> ngay trên từng ô, hoặc nhập các ô muốn đổi rồi bấm <strong>CẬP NHẬT</strong> bên dưới (các ô để trống sẽ giữ nguyên số cũ).<br />
           • Bấm vào 1 dòng trong sổ bên dưới để tải nhanh số của tháng đó lên sửa.
         </p>
       </div>
@@ -93,14 +89,9 @@
         </div>
         <div class="table-scroll">
           <table class="hist-table" id="history-table">
-            <thead>
+            <thead id="history-thead">
               <tr>
                 <th>Tháng</th>
-                <th>VS T3</th>
-                <th>PN1 T3</th>
-                <th>VS T4</th>
-                <th>PN1 T4</th>
-                <th>PN2 T4</th>
                 <th></th>
               </tr>
             </thead>
