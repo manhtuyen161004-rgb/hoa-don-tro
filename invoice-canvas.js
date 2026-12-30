@@ -225,7 +225,7 @@
       }
     };
 
-    drawItem(1, "Tiền thuê phòng (tháng tiếp theo)", inv.nextPeriod, "1 tháng", fmtVND(inv.rent), fmtVND(inv.rent), null);
+    drawItem(1, `Tiền thuê phòng (tháng ${inv.nextPeriod.slice(1)})`, inv.nextPeriod, "1 tháng", fmtVND(inv.rent), fmtVND(inv.rent), null);
     drawItem(
       2,
       "Tiền điện phòng (công tơ riêng)",
@@ -389,7 +389,6 @@
     drawText(ctx, "Người lập hóa đơn / Chủ trọ", sigR, y, { bold: true, size: 20, color: BODY, align: "center" });
     drawText(ctx, "(Ký và ghi rõ họ tên)", sigL, y + 28, { italic: true, size: 16.5, color: MUTED, align: "center" });
     drawText(ctx, "(Ký và ghi rõ họ tên)", sigR, y + 28, { italic: true, size: 16.5, color: MUTED, align: "center" });
-    drawText(ctx, `${inv.roomCode} (${inv.floor})`, sigL, y + 106, { bold: true, size: 20, color: NAVY, align: "center" });
     drawText(ctx, inv.landlordName, sigR, y + 106, { bold: true, size: 20, color: NAVY, align: "center" });
 
     // Wrap lines check for tiny clean bottom margin (already clean)
