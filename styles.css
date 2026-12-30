@@ -255,6 +255,20 @@ select:focus, input:focus {
 }
 
 .btn-navy { background: var(--navy); color: #fff; }
+.btn-export-accent {
+  background: linear-gradient(135deg, #EA580C, #C2410C);
+  color: #fff;
+  font-size: 15.5px;
+  font-weight: 800;
+  padding: 13px 16px;
+  border: 1.5px solid #9A3412;
+  box-shadow: 0 4px 12px rgba(234, 88, 12, 0.32);
+  letter-spacing: 0.2px;
+}
+.btn-export-accent:active {
+  background: #C2410C;
+  box-shadow: 0 2px 6px rgba(234, 88, 12, 0.28);
+}
 .btn-teal { background: var(--teal); color: #fff; }
 .btn-amber { background: var(--amber); color: #fff; }
 .btn-slate { background: var(--slate); color: #fff; }
