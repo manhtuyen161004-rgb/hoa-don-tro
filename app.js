@@ -236,6 +236,11 @@
     return txt.charAt(0).toUpperCase() + txt.slice(1) + " đồng chẵn.";
   }
 
+  function fmtKwh(v) {
+    const r = Math.round((Number(v) || 0) * 100) / 100;
+    return r.toLocaleString("vi-VN", { maximumFractionDigits: 2 });
+  }
+
   function roomMemberCount(room) {
     return room.members.filter((m) => (m.name || "").trim().length > 0).length;
   }
@@ -376,6 +381,7 @@
     const floorRooms = roomIdx === 1 ? [cfg.rooms[0], cfg.rooms[1]] : [cfg.rooms[2], cfg.rooms[3]];
     const floorPpl = floorRooms.reduce((sum, r) => sum + roomMemberCount(r), 0);
     const wcPerPerson = floorPpl > 0 ? Math.round(wcTotal / floorPpl) : 0;
+    const wcShareKwh = floorPpl > 0 ? (wcKwh * membersCount) / floorPpl : 0;
     const wcAmt = floorPpl > 0 ? Math.round((wcTotal * membersCount) / floorPpl) : 0;
 
     const svcPrice = Number(room.svcPrice) || 0;
@@ -413,6 +419,7 @@
       dueDate: fmtDateDMY(next.y, next.m, Math.min(28, Math.max(1, Number(cfg.dueDay) || 5))),
       membersCount,
       floorPpl,
+      activeNames,
       memberNamesLine: activeNames.length ? activeNames.join("   |   ") : "(chưa cập nhật)",
       memberPhonesLine: activePhones.length ? activePhones.join("   |   ") : "(chưa cập nhật)",
       rent,
@@ -427,6 +434,9 @@
       wcOld,
       wcNew,
       wcKwh,
+      wcPrice,
+      wcShareKwh,
+      wcShareKwhText: fmtKwh(wcShareKwh),
       wcTotal,
       wcPerPerson,
       wcAmt,
@@ -514,7 +524,12 @@
             <span>Ngày lập: <strong>${inv.issueDate}</strong></span>
             <span>Hạn TT: <span class="inv-due">${inv.dueDate}</span></span>
           </div>
-          <div class="inv-meta-line members">Thành viên: ${esc(inv.memberNamesLine)}</div>
+          <div class="inv-meta-line members-row">
+            <span class="members-lbl">Thành viên:</span>
+            <div class="members-stack">
+              ${inv.activeNames.length ? inv.activeNames.map((nm) => `<div>${esc(nm)}</div>`).join("") : "<div>(chưa cập nhật)</div>"}
+            </div>
+          </div>
           <div class="inv-meta-line">SĐT liên hệ: ${esc(inv.memberPhonesLine)}</div>
         </div>
         <table class="inv-table">
@@ -544,12 +559,12 @@
             </tr>
             <tr>
               <td>Điện VS ${esc(inv.floor)}</td>
-              <td class="mid">${inv.membersCount}/${inv.floorPpl} TV</td>
-              <td class="mid">${fmtVND(inv.wcPerPerson)}</td>
+              <td class="mid">${esc(inv.wcShareKwhText)} kWh</td>
+              <td class="mid">${fmtVND(inv.wcPrice)}</td>
               <td class="num">${fmtVND(inv.wcAmt)}</td>
             </tr>
             <tr class="inv-subrow">
-              <td colspan="4">↳ ${inv.hasWcMeter ? `VS ${esc(inv.floor)}: ${inv.wcOld} → ${inv.wcNew} (${inv.wcKwh} kWh = ${fmtVND(inv.wcTotal)}) ÷ ${inv.floorPpl} TV ${esc(inv.wcNoteTail)}` : "Chưa nhập số điện VS tháng này"}</td>
+              <td colspan="4">↳ ${inv.hasWcMeter ? `VS ${esc(inv.floor)}: ${inv.wcOld} → ${inv.wcNew} (${inv.wcKwh} kWh) × ${inv.membersCount}/${inv.floorPpl} TV = ${esc(inv.wcShareKwhText)} kWh ${esc(inv.wcNoteTail)}` : "Chưa nhập số điện VS tháng này"}</td>
             </tr>
             <tr>
               <td>Dịch vụ trọn gói</td>
