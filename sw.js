@@ -1,4 +1,4 @@
-const CACHE_NAME = "hoadontro-kimnguu-v18";
+const CACHE_NAME = "hoadontro-kimnguu-v19";
 const ASSETS = [
   "./",
   "./index.html",
