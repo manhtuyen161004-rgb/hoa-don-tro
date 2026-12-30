@@ -7,8 +7,21 @@
 
   const STORAGE_KEY = "hoadontro_kimnguu_state_v1";
 
+  function getCurrentRealPeriod() {
+    const now = new Date();
+    let y = now.getFullYear();
+    let m = now.getMonth() + 1;
+    // Hóa đơn bắt đầu từ Tháng 11/2026
+    if (y < 2026 || (y === 2026 && m < 11)) {
+      y = 2026;
+      m = 11;
+    }
+    return { y, m };
+  }
+
   // Default state mirrored directly from HoaDonTro_KimNguu_4Phong_v5.xlsm (user-edited 29/12/2026)
   function createDefaultState() {
+    const cur = getCurrentRealPeriod();
     return {
       config: {
         landlordName: "Thái Quảng Bình",
@@ -109,10 +122,10 @@
       ],
       // Optional one-off adjustments per room per month: { "2026-12|pn1_t4": { amount: 0, note: "" } }
       adjustments: {},
-      viewMonth: 12,
-      viewYear: 2026,
-      entryMonth: 12,
-      entryYear: 2026
+      viewMonth: cur.m,
+      viewYear: cur.y,
+      entryMonth: cur.m,
+      entryYear: cur.y
     };
   }
 
@@ -448,7 +461,8 @@
       mSel.appendChild(opt);
     }
     ySel.innerHTML = "";
-    for (let yr = 2026; yr <= 2035; yr++) {
+    const maxYear = Math.max(2035, new Date().getFullYear() + 5, Number(curY) || 2026);
+    for (let yr = 2026; yr <= maxYear; yr++) {
       const opt = document.createElement("option");
       opt.value = yr;
       opt.textContent = `Năm ${yr}`;
@@ -883,7 +897,7 @@
     return vals;
   }
 
-  function saveMeters(isUpdate) {
+  function saveMeters() {
     if (!validatePeriodForSave()) return;
     const y = state.entryYear;
     const m = state.entryMonth;
@@ -895,35 +909,13 @@
     if (!vals) return;
     const keys = Object.keys(vals);
 
-    if (!isUpdate && existing) {
-      // Allow saving previously-empty meters without forcing overwrite; warn only if colliding with already-saved keys!
-      const conflicts = keys.filter((k) => isNumVal(existing[k]));
-      if (conflicts.length > 0 && conflicts.length === keys.length) {
-        alert(`Các đồng hồ này của tháng ${lbl} đã được lưu trước đó!\nNếu bạn muốn sửa lại số điện, vui lòng bấm nút CẬP NHẬT.`);
-        return;
-      }
-      if (conflicts.length > 0) {
-        const added = keys.filter((k) => !isNumVal(existing[k]));
-        if (!added.length) return;
-        for (const k of added) existing[k] = vals[k];
-        existing.savedAt = nowStamp();
-        sortMeters();
-        state.viewMonth = m;
-        state.viewYear = y;
-        persistState(true);
-        populateMonthYearSelect(document.getElementById("view-month"), document.getElementById("view-year"), m, y);
-        renderMeterInputs();
-        renderInvoices();
-        showToast(`Đã lưu thêm ${added.length} đồng hồ tháng ${lbl}!`);
+    let isOverwrite = false;
+    if (existing) {
+      isOverwrite = keys.some((k) => isNumVal(existing[k]));
+      if (isOverwrite && !confirm(`Cập nhật lại ${keys.length} đồng hồ đã nhập của tháng ${lbl}?\n(Các ô để trống vẫn giữ nguyên số cũ đã lưu.)`)) {
         return;
       }
       Object.assign(existing, vals, { savedAt: nowStamp() });
-    } else if (isUpdate && existing) {
-      if (!confirm(`Cập nhật ${keys.length} đồng hồ đã nhập của tháng ${lbl}?\n(Các ô để trống vẫn giữ nguyên số cũ đã lưu.)`)) return;
-      Object.assign(existing, vals, { savedAt: nowStamp() });
-    } else if (isUpdate && !existing) {
-      if (!confirm(`Tháng ${lbl} chưa có trong sổ lưu trữ. Bạn có muốn LƯU MỚI ${keys.length} đồng hồ đã nhập không?`)) return;
-      state.meters.push({ ...emptyMeterRow(ym), ...vals });
     } else {
       state.meters.push({ ...emptyMeterRow(ym), ...vals });
     }
@@ -935,7 +927,7 @@
     populateMonthYearSelect(document.getElementById("view-month"), document.getElementById("view-year"), m, y);
     renderMeterInputs();
     renderInvoices();
-    showToast(isUpdate && existing ? `Đã cập nhật ${keys.length} đồng hồ (${lbl})!` : `Đã lưu ${keys.length} đồng hồ (${lbl})!`);
+    showToast(isOverwrite ? `Đã cập nhật ${keys.length} đồng hồ (${lbl})!` : `Đã lưu ${keys.length} đồng hồ (${lbl})!`);
   }
 
   function renderHistoryTable() {
@@ -980,6 +972,7 @@
       `;
       tr.addEventListener("click", (e) => {
         if (e.target.closest(".hist-del-btn")) return;
+        userChangedPeriodThisSession = true;
         state.entryYear = yy;
         state.entryMonth = mm;
         syncViewToEntry();
@@ -1252,9 +1245,19 @@
     }
   }
 
+  function applyRealPeriod() {
+    const cur = getCurrentRealPeriod();
+    state.entryMonth = cur.m;
+    state.entryYear = cur.y;
+    state.viewMonth = cur.m;
+    state.viewYear = cur.y;
+  }
+
+  let userChangedPeriodThisSession = false;
+
   function init() {
-    // Mặc định Tháng/Năm bên "Hóa đơn" luôn khớp theo "Nhập điện" khi mở app
-    syncViewToEntry();
+    // Mặc định khi mở app tự động nhảy theo Tháng/Năm thực tế bên ngoài (cả Nhập điện & Hóa đơn)
+    applyRealPeriod();
     initSelectors();
     renderInvoices();
     renderMeterInputs();
@@ -1272,11 +1275,13 @@
 
     // Invoice month/year selectors
     document.getElementById("view-month").addEventListener("change", (e) => {
+      userChangedPeriodThisSession = true;
       state.viewMonth = Number(e.target.value);
       persistState(false);
       renderInvoices();
     });
     document.getElementById("view-year").addEventListener("change", (e) => {
+      userChangedPeriodThisSession = true;
       state.viewYear = Number(e.target.value);
       persistState(false);
       renderInvoices();
@@ -1285,6 +1290,7 @@
 
     // Meter entry month/year selectors (Hóa đơn tự động nhảy theo bên Nhập điện)
     document.getElementById("entry-month").addEventListener("change", (e) => {
+      userChangedPeriodThisSession = true;
       state.entryMonth = Number(e.target.value);
       syncViewToEntry();
       persistState(false);
@@ -1293,6 +1299,7 @@
       renderInvoices();
     });
     document.getElementById("entry-year").addEventListener("change", (e) => {
+      userChangedPeriodThisSession = true;
       state.entryYear = Number(e.target.value);
       syncViewToEntry();
       persistState(false);
@@ -1300,8 +1307,7 @@
       renderMeterInputs();
       renderInvoices();
     });
-    document.getElementById("btn-save-meters").addEventListener("click", () => saveMeters(false));
-    document.getElementById("btn-update-meters").addEventListener("click", () => saveMeters(true));
+    document.getElementById("btn-update-meters").addEventListener("click", saveMeters);
     document.getElementById("btn-toggle-kwh").addEventListener("click", (e) => {
       showKwh = !showKwh;
       e.target.textContent = showKwh ? "Xem chỉ số" : "Xem kWh";
@@ -1399,8 +1405,19 @@
         getState: () => state,
         hasLocalData: () => hadSavedLocalAtBoot,
         onRemoteState: (remoteState) => {
+          const prevEntryM = state.entryMonth;
+          const prevEntryY = state.entryYear;
+          const prevViewM = state.viewMonth;
+          const prevViewY = state.viewYear;
           state = remoteState;
-          syncViewToEntry();
+          if (userChangedPeriodThisSession) {
+            state.entryMonth = prevEntryM;
+            state.entryYear = prevEntryY;
+            state.viewMonth = prevViewM;
+            state.viewYear = prevViewY;
+          } else {
+            applyRealPeriod();
+          }
           persistState(false);
           initSelectors();
           renderInvoices();
