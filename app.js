@@ -501,12 +501,27 @@
 
     const container = document.getElementById("invoices-container");
     container.innerHTML = "";
+    const quickBox = document.getElementById("quick-export-container");
+    if (quickBox) quickBox.innerHTML = "";
 
     let shownCount = 0;
     for (const ri of [1, 2, 3]) {
       const inv = buildInvoiceData(ri, y, m);
       if (inv.membersCount === 0) continue;
       shownCount++;
+
+      if (quickBox) {
+        const qBtn = document.createElement("button");
+        qBtn.type = "button";
+        qBtn.className = "quick-export-btn";
+        qBtn.innerHTML = `
+          <span class="quick-export-room">${esc(inv.roomCode)}</span>
+          <span class="quick-export-names">${esc(roomShortNames(state.config.rooms[ri]))}</span>
+        `;
+        qBtn.addEventListener("click", () => exportOneInvoice(ri, false));
+        quickBox.appendChild(qBtn);
+      }
+
       const card = document.createElement("div");
       card.className = "invoice-card";
 
@@ -634,6 +649,7 @@
       container.appendChild(card);
     }
 
+    if (quickBox) quickBox.hidden = shownCount === 0;
     if (shownCount === 0) {
       container.innerHTML = `<div class="card"><p class="help-text" style="margin:0;text-align:center">Hiện chưa có phòng nào đang có người ở. Thêm tên thành viên ở tab <strong>Quản lý</strong> để hiện hóa đơn và công tơ điện tương ứng.</p></div>`;
     }
