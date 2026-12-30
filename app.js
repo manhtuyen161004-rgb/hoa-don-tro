@@ -492,9 +492,11 @@
     const container = document.getElementById("invoices-container");
     container.innerHTML = "";
 
+    let shownCount = 0;
     for (const ri of [1, 2, 3]) {
       const inv = buildInvoiceData(ri, y, m);
-      const isVacant = inv.membersCount === 0;
+      if (inv.membersCount === 0) continue;
+      shownCount++;
       const card = document.createElement("div");
       card.className = "invoice-card";
 
@@ -504,7 +506,6 @@
         </div>
         <div class="inv-sub">
           Kỳ: ${esc(inv.curPeriod)} &nbsp;(Tiền nhà ${esc(inv.nextPeriod)} + Điện, Điện VS &amp; DV ${esc(inv.curPeriod)})
-          ${isVacant ? '<span class="status-badge badge-vacant" style="margin-left:6px">Phòng đang trống (0 TV)</span>' : ""}
         </div>
         <div class="inv-addr">Địa chỉ: ${esc(inv.address)}</div>
         <div class="inv-meta">
@@ -618,6 +619,10 @@
       container.appendChild(card);
     }
 
+    if (shownCount === 0) {
+      container.innerHTML = `<div class="card"><p class="help-text" style="margin:0;text-align:center">Hiện chưa có phòng nào đang có người ở. Thêm tên thành viên ở tab <strong>Quản lý</strong> để hiện hóa đơn và công tơ điện tương ứng.</p></div>`;
+    }
+
     container.querySelectorAll(".pay-copy-btn").forEach((btn) => {
       btn.addEventListener("click", async () => {
         try {
@@ -694,8 +699,7 @@
   }
 
   async function exportAllInvoices() {
-    const skipVacant = document.getElementById("chk-skip-vacant").checked;
-    const targets = [1, 2, 3].filter((ri) => !skipVacant || roomMemberCount(state.config.rooms[ri]) > 0);
+    const targets = [1, 2, 3].filter((ri) => roomMemberCount(state.config.rooms[ri]) > 0);
     if (!targets.length) {
       showToast("Không có phòng nào có người ở để xuất!");
       return;
@@ -714,12 +718,28 @@
 
   // ===== TAB 2: METERS & ARCHIVE =====
   const METER_DEFS = [
-    { key: "vsT3", name: "Điện VS T3", isWc: true },
-    { key: "pn1T3", name: "Điện PN1 T3", isWc: false, roomIdx: 1 },
-    { key: "vsT4", name: "Điện VS T4", isWc: true },
-    { key: "pn1T4", name: "Điện PN1 T4", isWc: false, roomIdx: 2 },
-    { key: "pn2T4", name: "Điện PN2 T4", isWc: false, roomIdx: 3 }
+    { key: "vsT3", name: "Điện VS T3", col: "VS T3", isWc: true },
+    { key: "pn1T3", name: "Điện PN1 T3", col: "PN1 T3", isWc: false, roomIdx: 1 },
+    { key: "vsT4", name: "Điện VS T4", col: "VS T4", isWc: true },
+    { key: "pn1T4", name: "Điện PN1 T4", col: "PN1 T4", isWc: false, roomIdx: 2 },
+    { key: "pn2T4", name: "Điện PN2 T4", col: "PN2 T4", isWc: false, roomIdx: 3 }
   ];
+
+  // Ẩn phòng trống (0 TV); ẩn luôn VS T3 nếu PN1 T3 trống, ẩn VS T4 nếu cả PN1 T4 & PN2 T4 đều trống
+  function getActiveMeterDefs() {
+    const rooms = state.config.rooms;
+    const hasPn1T3 = roomMemberCount(rooms[1]) > 0;
+    const hasPn1T4 = roomMemberCount(rooms[2]) > 0;
+    const hasPn2T4 = roomMemberCount(rooms[3]) > 0;
+    return METER_DEFS.filter((d) => {
+      if (d.key === "vsT3") return hasPn1T3;
+      if (d.key === "vsT4") return hasPn1T4 || hasPn2T4;
+      if (d.key === "pn1T3") return hasPn1T3;
+      if (d.key === "pn1T4") return hasPn1T4;
+      if (d.key === "pn2T4") return hasPn2T4;
+      return true;
+    });
+  }
 
   function meterSubtitle(def) {
     const rooms = state.config.rooms;
@@ -728,23 +748,25 @@
     return roomShortNames(rooms[def.roomIdx]);
   }
 
-  function countSavedInRow(row) {
+  function countSavedInRow(row, defs) {
     if (!row) return 0;
-    return METER_DEFS.filter((d) => isNumVal(row[d.key])).length;
+    return defs.filter((d) => isNumVal(row[d.key])).length;
   }
 
   function renderMeterInputs() {
     const ym = ymKey(state.entryYear, state.entryMonth);
     const saved = findMeterRow(ym);
     const prev = getPrevReadings(ym);
-    const savedCnt = countSavedInRow(saved);
+    const activeDefs = getActiveMeterDefs();
+    const totalDefs = activeDefs.length;
+    const savedCnt = countSavedInRow(saved, activeDefs);
     const badge = document.getElementById("entry-status-badge");
-    if (savedCnt === 5) {
+    if (totalDefs > 0 && savedCnt === totalDefs) {
       badge.className = "status-badge badge-saved";
-      badge.textContent = "✔ Đã lưu 5/5";
+      badge.textContent = `✔ Đã lưu ${savedCnt}/${totalDefs}`;
     } else if (savedCnt > 0) {
       badge.className = "status-badge badge-saved";
-      badge.textContent = `◐ Đã lưu ${savedCnt}/5`;
+      badge.textContent = `◐ Đã lưu ${savedCnt}/${totalDefs}`;
     } else {
       badge.className = "status-badge badge-new";
       badge.textContent = "• Chưa lưu";
@@ -752,7 +774,12 @@
 
     const box = document.getElementById("meter-inputs-container");
     box.innerHTML = "";
-    for (const def of METER_DEFS) {
+    if (totalDefs === 0) {
+      box.innerHTML = `<p class="help-text" style="margin:6px 0;text-align:center">Hiện chưa có phòng nào đang có người ở. Thêm tên thành viên ở tab <strong>Quản lý</strong> để hiện ô nhập điện.</p>`;
+      renderHistoryTable();
+      return;
+    }
+    for (const def of activeDefs) {
       const oldV = Number(prev[def.key]) || 0;
       const newV = saved && isNumVal(saved[def.key]) ? saved[def.key] : "";
       const kwh = newV !== "" ? Math.max(0, Number(newV) - oldV) : "";
@@ -872,7 +899,7 @@
     let hasLower = false;
     const ym = ymKey(state.entryYear, state.entryMonth);
     const prev = getPrevReadings(ym);
-    for (const def of METER_DEFS) {
+    for (const def of getActiveMeterDefs()) {
       const inp = document.querySelector(`.meter-in[data-mkey="${def.key}"]`);
       const raw = inp ? inp.value.trim() : "";
       if (raw === "") continue;
@@ -932,6 +959,11 @@
 
   function renderHistoryTable() {
     sortMeters();
+    const activeDefs = getActiveMeterDefs();
+    const thead = document.getElementById("history-thead");
+    if (thead) {
+      thead.innerHTML = `<tr><th>Tháng</th>${activeDefs.map((d) => `<th>${esc(d.col)}</th>`).join("")}<th></th></tr>`;
+    }
     const tbody = document.getElementById("history-tbody");
     tbody.innerHTML = "";
     const base = getBaseline();
@@ -940,11 +972,7 @@
     baseTr.className = "baseline";
     baseTr.innerHTML = `
       <td>T10/26 (Gốc)</td>
-      <td>${base.vsT3}</td>
-      <td>${base.pn1T3}</td>
-      <td>${base.vsT4}</td>
-      <td>${base.pn1T4}</td>
-      <td>${base.pn2T4}</td>
+      ${activeDefs.map((d) => `<td>${base[d.key]}</td>`).join("")}
       <td>-</td>
     `;
     tbody.appendChild(baseTr);
@@ -952,22 +980,23 @@
     const lastVal = { ...base };
     for (const row of state.meters) {
       const [yy, mm] = row.ym.split("-").map(Number);
-      const disp = (k) => {
-        if (!isNumVal(row[k])) return "—";
-        const num = Number(row[k]);
-        const out = showKwh ? Math.max(0, num - lastVal[k]) : num;
-        lastVal[k] = num;
-        return out;
-      };
+      // Tính toán đủ 5 đồng hồ để giữ chính xác kWh khi ẩn/hiện lại phòng
+      const cellMap = {};
+      for (const def of METER_DEFS) {
+        const k = def.key;
+        if (!isNumVal(row[k])) {
+          cellMap[k] = "—";
+        } else {
+          const num = Number(row[k]);
+          cellMap[k] = showKwh ? Math.max(0, num - lastVal[k]) : num;
+          lastVal[k] = num;
+        }
+      }
       const tr = document.createElement("tr");
       tr.className = "data-row";
       tr.innerHTML = `
         <td><strong>${fmtPeriod(yy, mm)}</strong></td>
-        <td>${disp("vsT3")}</td>
-        <td>${disp("pn1T3")}</td>
-        <td>${disp("vsT4")}</td>
-        <td>${disp("pn1T4")}</td>
-        <td>${disp("pn2T4")}</td>
+        ${activeDefs.map((d) => `<td>${cellMap[d.key]}</td>`).join("")}
         <td><button type="button" class="hist-del-btn" data-ym="${row.ym}" title="Xóa tháng này">×</button></td>
       `;
       tr.addEventListener("click", (e) => {
