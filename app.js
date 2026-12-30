@@ -828,6 +828,9 @@
       badge.textContent = "• Chưa lưu";
     }
 
+    const prevPeriod = addMonth(state.entryYear, state.entryMonth, -1);
+    const prevMonthTag = `T${pad2(prevPeriod.m)}`;
+
     const box = document.getElementById("meter-inputs-container");
     box.innerHTML = "";
     if (totalDefs === 0) {
@@ -855,7 +858,7 @@
         </div>
         <div class="meter-grid">
           <div class="meter-old">
-            <span class="meter-mini-lbl">CS cũ (T-1)</span>
+            <span class="meter-mini-lbl">CS cũ (${prevMonthTag})</span>
             ${oldV.toLocaleString("vi-VN")}
           </div>
           <div class="field">
