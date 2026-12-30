@@ -422,6 +422,10 @@ select:focus, input:focus {
 
 .members-lbl {
   flex-shrink: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  padding-top: 2px;
 }
 
 .members-stack {
