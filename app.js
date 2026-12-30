@@ -669,6 +669,22 @@
     }, 1000);
   }
 
+  let lastDlTag = "";
+  let lastDlSeq = 0;
+
+  function invoiceDownloadFilename(inv) {
+    const d = new Date();
+    const stamp = `${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}_${pad2(d.getHours())}${pad2(d.getMinutes())}${pad2(d.getSeconds())}`;
+    const base = `HoaDon_${inv.slug}_${inv.curTag}_${stamp}`;
+    if (base === lastDlTag) {
+      lastDlSeq += 1;
+      return `${base}_${lastDlSeq}.jpg`;
+    }
+    lastDlTag = base;
+    lastDlSeq = 0;
+    return `${base}.jpg`;
+  }
+
   async function exportOneInvoice(roomIdx, shareMode) {
     const inv = buildInvoiceData(roomIdx, state.viewYear, state.viewMonth);
     showToast(`Đang tạo ảnh ${inv.roomCode}...`);
@@ -677,10 +693,10 @@
       showToast("Lỗi tạo ảnh JPG!");
       return;
     }
-    const filename = `HoaDon_${inv.slug}_${inv.curTag}.jpg`;
+    const shareName = `HoaDon_${inv.slug}_${inv.curTag}.jpg`;
 
     if (shareMode && navigator.canShare) {
-      const file = new File([blob], filename, { type: "image/jpeg" });
+      const file = new File([blob], shareName, { type: "image/jpeg" });
       if (navigator.canShare({ files: [file] })) {
         try {
           await navigator.share({
@@ -694,8 +710,9 @@
         }
       }
     }
-    triggerDownload(blob, filename);
-    showToast(`Đã tải: ${filename}`);
+    const dlName = invoiceDownloadFilename(inv);
+    triggerDownload(blob, dlName);
+    showToast(`Đã tải: ${dlName}`);
   }
 
   async function exportAllInvoices() {
@@ -709,7 +726,7 @@
       const inv = buildInvoiceData(ri, state.viewYear, state.viewMonth);
       const blob = await window.InvoiceCanvas.renderInvoiceToJPG(inv);
       if (blob) {
-        triggerDownload(blob, `HoaDon_${inv.slug}_${inv.curTag}.jpg`);
+        triggerDownload(blob, invoiceDownloadFilename(inv));
         await new Promise((r) => setTimeout(r, 260));
       }
     }
