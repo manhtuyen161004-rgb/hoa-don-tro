@@ -148,13 +148,13 @@
     ctx.lineTo(PAD + IW, y + 48 + nameBlockH);
     ctx.stroke();
 
-    // Row 2: Thành viên (stacked straight vertically)
+    // Row 2: Thành viên (label muted & smaller, names big bold navy stacked vertically)
     drawText(ctx, "Thành viên:", PAD + 22, y + 48 + 22, {
-      bold: true, size: 23, color: NAVY
+      size: 18.5, color: MUTED
     });
     namesList.forEach((nm, idx) => {
-      drawText(ctx, nm, PAD + 178, y + 48 + 22 + idx * 33, {
-        bold: true, size: 24, color: NAVY, maxWidth: IW - 200
+      drawText(ctx, nm, PAD + 148, y + 48 + 22 + idx * 33, {
+        bold: true, size: 24, color: NAVY, maxWidth: IW - 170
       });
     });
     // Row 3: SĐT liên hệ
