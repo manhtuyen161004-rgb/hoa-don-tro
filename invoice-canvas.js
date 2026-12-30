@@ -79,7 +79,7 @@
     const W = 1240;
     const PAD = 36;
     const IW = W - PAD * 2; // 1168
-    const H = 1620;
+    const H = 1680;
 
     const canvas = document.createElement("canvas");
     canvas.width = W;
@@ -122,8 +122,12 @@
     });
     y += 58;
 
-    // 2. Metadata Box (NO Trạng thái, Thành viên & SĐT on 1 horizontal line each!)
-    const metaH = 132;
+    // 2. Metadata Box (Thành viên stacked vertically left-aligned!)
+    const namesList = Array.isArray(inv.activeNames) && inv.activeNames.length
+      ? inv.activeNames
+      : [inv.memberNamesLine || "(chưa cập nhật)"];
+    const nameBlockH = namesList.length > 1 ? namesList.length * 33 + 16 : 42;
+    const metaH = 48 + nameBlockH + 42;
     drawRect(ctx, PAD, y, IW, metaH, ALT, NAVY, 2.5);
 
     // Row 1: Phòng | Ngày lập | Hạn thanh toán
@@ -140,16 +144,21 @@
     ctx.beginPath();
     ctx.moveTo(PAD, y + 48);
     ctx.lineTo(PAD + IW, y + 48);
-    ctx.moveTo(PAD, y + 90);
-    ctx.lineTo(PAD + IW, y + 90);
+    ctx.moveTo(PAD, y + 48 + nameBlockH);
+    ctx.lineTo(PAD + IW, y + 48 + nameBlockH);
     ctx.stroke();
 
-    // Row 2: Thành viên (1 horizontal line!)
-    drawText(ctx, `Thành viên:   ${inv.memberNamesLine}`, PAD + 22, y + 69, {
-      bold: true, size: 24, color: NAVY, maxWidth: IW - 44
+    // Row 2: Thành viên (stacked straight vertically)
+    drawText(ctx, "Thành viên:", PAD + 22, y + 48 + 22, {
+      bold: true, size: 23, color: NAVY
     });
-    // Row 3: SĐT liên hệ (1 horizontal line!)
-    drawText(ctx, `SĐT liên hệ:   ${inv.memberPhonesLine}`, PAD + 22, y + 111, {
+    namesList.forEach((nm, idx) => {
+      drawText(ctx, nm, PAD + 178, y + 48 + 22 + idx * 33, {
+        bold: true, size: 24, color: NAVY, maxWidth: IW - 200
+      });
+    });
+    // Row 3: SĐT liên hệ
+    drawText(ctx, `SĐT liên hệ:   ${inv.memberPhonesLine}`, PAD + 22, y + 48 + nameBlockH + 21, {
       size: 21, color: BODY, maxWidth: IW - 44
     });
     y += metaH + 22;
@@ -232,11 +241,11 @@
       3,
       `Điện vệ sinh ${inv.floor} (tỷ lệ TV)`,
       inv.curPeriod,
-      `${inv.membersCount}/${inv.floorPpl} TV`,
-      fmtVND(inv.wcPerPerson),
+      `${inv.wcShareKwhText || "0"} kWh`,
+      fmtVND(inv.wcPrice || inv.elecPrice),
       fmtVND(inv.wcAmt),
       inv.hasWcMeter
-        ? `Công tơ VS ${inv.floor}: ${inv.wcOld} → ${inv.wcNew} (${inv.wcKwh} kWh = ${fmtVND(inv.wcTotal)}) ÷ ${inv.floorPpl} TV ${inv.wcNoteTail}`
+        ? `Công tơ VS ${inv.floor}: ${inv.wcOld} → ${inv.wcNew} (${inv.wcKwh} kWh) × ${inv.membersCount}/${inv.floorPpl} TV = ${inv.wcShareKwhText} kWh ${inv.wcNoteTail}`
         : `Chưa nhập số điện VS ${inv.floor} tháng này`
     );
     drawItem(
